@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { MapPin } from "lucide-react";
 import type { BorrowRecord, ComponentItem } from "../types/inventory";
+import { newRequestId } from "../services";
 import Dialog from "./Dialog";
 import QuantityInput from "./QuantityInput";
 
@@ -11,6 +12,8 @@ export interface ReturnRequest {
   quantity: number;
   condition: ItemCondition;
   note?: string;
+  /** Same for every retry of this dialog, so a double submit can't return twice. */
+  requestId?: string;
 }
 
 interface ReturnDialogProps {
@@ -35,6 +38,7 @@ export default function ReturnDialog({ item, borrow, onClose, onConfirm }: Retur
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requestId] = useState(newRequestId);
 
   const quantityError =
     Number.isNaN(quantity) || quantity < 1 ? "Enter at least 1."
@@ -49,7 +53,7 @@ export default function ReturnDialog({ item, borrow, onClose, onConfirm }: Retur
     setSaving(true);
     setError(null);
     try {
-      await onConfirm({ borrowId: borrow.id, quantity, condition, note: note.trim() || undefined });
+      await onConfirm({ borrowId: borrow.id, quantity, condition, note: note.trim() || undefined, requestId });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save. Please try again.");

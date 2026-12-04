@@ -12,12 +12,14 @@ interface HomeProps {
   loading?: boolean;
   /** Member's first name for the greeting. */
   memberName?: string;
+  /** How many filament spools there are, shows a tile linking to /filament. */
+  spoolCount?: number;
 }
 
 const categoryHref = (category: string) => `/category/${encodeURIComponent(category)}`;
 const itemHref = (item: ComponentItem) => `/items/${item.id}`;
 
-export default function Home({ items, loading = false, memberName }: HomeProps) {
+export default function Home({ items, loading = false, memberName, spoolCount }: HomeProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
 
@@ -55,7 +57,7 @@ export default function Home({ items, loading = false, memberName }: HomeProps) 
           </div>
           {results.length > 0 ? (
             <div className="grid">
-              {results.map(item => <ItemCard key={item.id} item={item} href={itemHref(item)} />)}
+              {results.map(item => <ItemCard key={item.id} item={item} href={itemHref(item)} imageUrl={item.imageUrl} />)}
             </div>
           ) : (
             <div className="card">
@@ -79,6 +81,7 @@ export default function Home({ items, loading = false, memberName }: HomeProps) 
         ) : categories.length > 0 ? (
           <div className="grid" style={{ ["--grid-min" as string]: "150px" }}>
             {categories.map(([name, count]) => <CategoryTile key={name} name={name} count={count} href={categoryHref(name)} />)}
+            {spoolCount !== undefined && <CategoryTile name="3D printer filament" count={spoolCount} unit="spool" href="/filament" />}
           </div>
         ) : (
           <div className="card">

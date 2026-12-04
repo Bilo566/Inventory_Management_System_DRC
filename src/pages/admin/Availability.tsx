@@ -13,9 +13,11 @@ const needsRestock = (item: ComponentItem) => statusOf(item) !== "in";
 
 interface AvailabilityProps {
   items: ComponentItem[];
+  /** Shows placeholder rows while items load. */
+  loading?: boolean;
 }
 
-export default function Availability({ items }: AvailabilityProps) {
+export default function Availability({ items, loading = false }: AvailabilityProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState("all");
@@ -102,7 +104,8 @@ export default function Availability({ items }: AvailabilityProps) {
               </td></tr>}
             </Fragment>;
           })}
-          {visibleItems.length === 0 && <tr><td className="table__empty" colSpan={7}>
+          {loading && Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={7}><div className="skeleton" style={{ height: 36 }} /></td></tr>)}
+          {!loading && visibleItems.length === 0 && <tr><td className="table__empty" colSpan={7}>
             <div className="empty-state">
               <span className="empty-state__icon"><Inbox size={24} /></span>
               {items.length === 0

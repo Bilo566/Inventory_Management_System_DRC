@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, CalendarClock, CircleCheck, Hourglass, Info, MapPin, Package, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, CalendarClock, CircleCheck, Flag, Hourglass, Info, MapPin, Package, ShieldCheck, X } from "lucide-react";
 import type { BorrowRecord, ComponentItem } from "../types/inventory";
 import StockBadge from "../components/StockBadge";
 import { categoryIcon } from "../components/CategoryTile";
@@ -24,14 +25,18 @@ interface ItemDetailProps {
   /** Leave out to hide the Borrow button (e.g. signed out). */
   onBorrow?: (request: BorrowRequest) => Promise<void> | void;
   onReturn?: (request: ReturnRequest) => Promise<void> | void;
+  /** Withdraws the member's pending request. Leave out to hide the button. */
+  onCancelRequest?: (borrowId: string) => Promise<void> | void;
 }
 
 const formatDate = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : undefined;
 
-export default function ItemDetail({ item, imageUrl, activeLoans = [], myBorrow, myRequest, onBorrow, onReturn }: ItemDetailProps) {
+export default function ItemDetail({ item, imageUrl = item.imageUrl, activeLoans = [], myBorrow, myRequest, onBorrow, onReturn, onCancelRequest }: ItemDetailProps) {
   const [dialog, setDialog] = useState<"borrow" | "return" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const borrowedCount = activeLoans.reduce((sum, loan) => sum + loan.quantity, 0);
   const nextBack = activeLoans.map(l => l.dueAt).filter((d): d is string => !!d).sort()[0];
@@ -41,9 +46,9 @@ export default function ItemDetail({ item, imageUrl, activeLoans = [], myBorrow,
 
   return (
     <main className="page">
-      <a className="back-link" href={`/category/${encodeURIComponent(item.category)}`}>
+      <Link className="back-link" to={`/category/${encodeURIComponent(item.category)}`}>
         <ArrowLeft size={16} aria-hidden="true" /> {item.category}
-      </a>
+      </Link>
 
       {message && <div className="alert alert--success" role="status"><CircleCheck size={18} aria-hidden="true" /><span>{message}</span></div>}
 
@@ -74,16 +79,28 @@ export default function ItemDetail({ item, imageUrl, activeLoans = [], myBorrow,
           {myBorrow && (
             <div className="alert alert--info">
               <CalendarClock size={18} aria-hidden="true" />
-              <span>You have <b>{myBorrow.quantity}</b> of these{myBorrow.dueAt ? <> · return by <b>{formatDate(myBorrow.dueAt)}</b></> : null}.</span>
+              <span>You have <b>{myBorrow.assetTag ?? myBorrow.quantity}</b>{myBorrow.assetTag ? null : " of these"}{myBorrow.dueAt ? <> · return by <b>{formatDate(myBorrow.dueAt)}</b></> : null}.</span>
             </div>
           )}
 
           {myRequest && (
-            <div className="alert alert--warning">
+            <div className="alert alert--warning alert--wrap">
               <Hourglass size={18} aria-hidden="true" />
-              <span>Your request for <b>{myRequest.quantity}</b> is waiting for committee approval.</span>
+              <span style={{ flex: "1 1 180px" }}>Your request for <b>{myRequest.quantity}</b> is waiting for committee approval.</span>
+              {onCancelRequest && (
+                <button className="btn btn--sm btn--ghost" disabled={cancelling} onClick={async () => {
+                  setCancelling(true); setCancelError(null);
+                  try { await onCancelRequest(myRequest.id); setMessage("Request withdrawn."); }
+                  catch (err) { setCancelError(err instanceof Error ? err.message : "Couldn't cancel. Please try again."); }
+                  finally { setCancelling(false); }
+                }}>
+                  <X size={14} aria-hidden="true" /> {cancelling ? "Cancelling…" : "Cancel request"}
+                </button>
+              )}
             </div>
           )}
+
+          {cancelError && <div className="alert alert--danger" role="alert">{cancelError}</div>}
 
           {outOfStock && (
             <div className="alert alert--warning">
@@ -94,7 +111,7 @@ export default function ItemDetail({ item, imageUrl, activeLoans = [], myBorrow,
 
           <div className="btn-group detail__actions">
             {onBorrow && (
-              <button className="btn btn--primary btn--lg" disabled={outOfStock || !!myRequest} onClick={() => { setMessage(null); setDialog("borrow"); }}>
+              <button className="btn btn--primary btn--lg" disabled={outOfStock || !!myRequest || !!myBorrow} onClick={() => { setMessage(null); setDialog("borrow"); }}>
                 <ArrowDownToLine size={18} aria-hidden="true" /> {needsApproval ? "Request to borrow" : "Borrow"}
               </button>
             )}
@@ -103,6 +120,9 @@ export default function ItemDetail({ item, imageUrl, activeLoans = [], myBorrow,
                 <ArrowUpFromLine size={18} aria-hidden="true" /> Return
               </button>
             )}
+            <Link className="btn btn--ghost btn--lg" to={`/report?item=${encodeURIComponent(item.id)}${myBorrow ? `&loan=${myBorrow.id}` : ""}`}>
+              <Flag size={18} aria-hidden="true" /> Report a problem
+            </Link>
           </div>
 
           {item.notes && (

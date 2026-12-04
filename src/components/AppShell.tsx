@@ -1,6 +1,8 @@
 import { Link, Outlet } from "react-router-dom";
-import { ShieldCheck, UserRound } from "lucide-react";
+import { LogOut, ShieldCheck, UserRound } from "lucide-react";
 import type { Member } from "../types/inventory";
+import { useAuth } from "../auth/AuthProvider";
+import NotificationBell from "./NotificationBell";
 
 interface AppShellProps {
   member: Member;
@@ -8,6 +10,7 @@ interface AppShellProps {
 
 /** Frame around every page: blue top bar, page content, footer. */
 export default function AppShell({ member }: AppShellProps) {
+  const { signOut } = useAuth();
   const canManage = member.role !== "member";
 
   return (
@@ -24,9 +27,13 @@ export default function AppShell({ member }: AppShellProps) {
               <ShieldCheck size={18} aria-hidden="true" />
             </Link>
           )}
+          <NotificationBell />
           <Link className="icon-btn icon-btn--on-primary" to="/profile" aria-label={`Your profile (${member.name})`} title="Profile">
             <UserRound size={18} aria-hidden="true" />
           </Link>
+          <button className="icon-btn icon-btn--on-primary" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+            <LogOut size={18} aria-hidden="true" />
+          </button>
         </div>
       </header>
 

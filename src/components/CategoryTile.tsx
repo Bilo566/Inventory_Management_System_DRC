@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Battery, Bot, Camera, Cable, Cog, Cpu, Package, Plane, Printer, Radio, Wrench, type LucideIcon } from "lucide-react";
 
 /** Picks an icon from the category name. Unknown categories get a box icon. */
@@ -22,15 +23,17 @@ interface CategoryTileProps {
   name: string;
   count: number;
   href: string;
+  /** What's being counted, "item" by default. */
+  unit?: string;
 }
 
-export default function CategoryTile({ name, count, href }: CategoryTileProps) {
+export default function CategoryTile({ name, count, href, unit = "item" }: CategoryTileProps) {
   const Icon = categoryIcon(name);
   return (
-    <a className="category-tile" href={href}>
+    <Link className="category-tile" to={href}>
       <span className="category-tile__icon"><Icon size={26} aria-hidden="true" /></span>
       {name}
-      <small>{count} {count === 1 ? "item" : "items"}</small>
-    </a>
+      <small>{count} {count === 1 ? unit : `${unit}s`}</small>
+    </Link>
   );
 }

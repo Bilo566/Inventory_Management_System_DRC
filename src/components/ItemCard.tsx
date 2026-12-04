@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { MapPin, Package } from "lucide-react";
 import type { ComponentItem } from "../types/inventory";
 import StockBadge from "./StockBadge";
@@ -29,6 +30,6 @@ export default function ItemCard({ item, href, imageUrl }: ItemCardProps) {
   );
 
   return href
-    ? <a className="item-card" href={href} aria-label={`${item.name}, ${item.location}`}>{content}</a>
+    ? <Link className="item-card" to={href} aria-label={`${item.name}, ${item.location}`}>{content}</Link>
     : <article className="item-card">{content}</article>;
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { MapPin, ShieldCheck } from "lucide-react";
 import type { ComponentItem } from "../types/inventory";
+import { newRequestId } from "../services";
 import Dialog from "./Dialog";
 import QuantityInput from "./QuantityInput";
 
@@ -9,6 +10,8 @@ export interface BorrowRequest {
   quantity: number;
   /** Return-by date, YYYY-MM-DD */
   dueDate: string;
+  /** Same for every retry of this dialog, so a double submit can't borrow twice. */
+  requestId?: string;
 }
 
 interface BorrowDialogProps {
@@ -31,6 +34,7 @@ export default function BorrowDialog({ item, onClose, onConfirm, needsApproval =
   const [dueDate, setDueDate] = useState(toDateInput(addDays(7)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requestId] = useState(newRequestId);
 
   const today = toDateInput(new Date());
   const quantityError =
@@ -46,7 +50,7 @@ export default function BorrowDialog({ item, onClose, onConfirm, needsApproval =
     setSaving(true);
     setError(null);
     try {
-      await onConfirm({ componentId: item.id, quantity, dueDate });
+      await onConfirm({ componentId: item.id, quantity, dueDate, requestId });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save. Please try again.");

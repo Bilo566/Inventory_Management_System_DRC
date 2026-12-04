@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown, SearchX, Inbox } from "lucide-react";
 import type { ComponentItem } from "../types/inventory";
 import SearchBar from "../components/SearchBar";
@@ -39,7 +40,7 @@ export default function Category({ category, items, loading = false }: CategoryP
 
   return (
     <main className="page">
-      <a className="back-link" href="/"><ArrowLeft size={16} aria-hidden="true" /> All categories</a>
+      <Link className="back-link" to="/"><ArrowLeft size={16} aria-hidden="true" /> All categories</Link>
 
       <header className="page-header">
         <div className="panel__title">
@@ -76,7 +77,7 @@ export default function Category({ category, items, loading = false }: CategoryP
         </div>
       ) : visible.length > 0 ? (
         <div className="grid">
-          {visible.map(item => <ItemCard key={item.id} item={item} href={`/items/${item.id}`} />)}
+          {visible.map(item => <ItemCard key={item.id} item={item} href={`/items/${item.id}`} imageUrl={item.imageUrl} />)}
         </div>
       ) : (
         <div className="card">

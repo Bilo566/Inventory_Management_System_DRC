@@ -1,128 +1,174 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
-import type { BorrowRecord, ComponentItem } from "./types/inventory";
-import { currentMember, sampleBorrows, sampleItems } from "./data/sampleData";
+import { AuthProvider, isAdmin, useAuth } from "./auth/AuthProvider";
+import { RedirectIfSignedIn, RequireAuth, RequireRole } from "./auth/guards";
+import { useAction, useDashboard, useItem, useItems, useSpools } from "./hooks/queries";
+import { AppError, borrow, cancelRequest, giveBack } from "./services";
 import AppShell from "./components/AppShell";
 import AdminLayout from "./components/AdminLayout";
+import { QueryError } from "./components/QueryState";
 import Home from "./pages/Home";
 import Category from "./pages/Category";
 import ItemDetail from "./pages/ItemDetail";
+import Profile from "./pages/Profile";
+import Notifications from "./pages/Notifications";
+import ReportProblem from "./pages/ReportProblem";
+import Filament from "./pages/Filament";
+import SpoolDetail from "./pages/SpoolDetail";
 import Availability from "./pages/admin/Availability";
-import Placeholder, { NotFound } from "./pages/Placeholder";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminLoans from "./pages/admin/AdminLoans";
+import AdminReports from "./pages/admin/AdminReports";
+import AdminItems from "./pages/admin/AdminItems";
+import ItemEditor from "./pages/admin/ItemEditor";
+import StockCount from "./pages/admin/StockCount";
+import AdminFilament from "./pages/admin/AdminFilament";
+import AdminCategories from "./pages/admin/AdminCategories";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AuditLog from "./pages/admin/AuditLog";
+import SignIn from "./pages/auth/SignIn";
+import SignUp from "./pages/auth/SignUp";
+import { CheckEmail, ForgotPassword, ResetPassword } from "./pages/auth/RecoveryPages";
+import { NotFound } from "./pages/Placeholder";
 import type { BorrowRequest } from "./components/BorrowDialog";
 import type { ReturnRequest } from "./components/ReturnDialog";
 
 /* All page addresses live here.
-   While building (npm run dev) the pages use src/data/sampleData.ts so there is something to click through.
-   The real site (npm run build / Vercel) never shows sample data — it starts empty until Supabase is connected.
-   When Supabase is ready, swap the useState calls below for real queries. */
-
-const isDev = import.meta.env.DEV;
-
-const isActive = (b: BorrowRecord) => b.status === "borrowed" || b.status === "overdue";
+   Data comes from Supabase through src/services, React Query caches it and refreshes it after every change.
+   Sign-in pages are public, everything else needs a signed-in member, admin pages need a manager. */
 
 export default function App() {
-  const [items, setItems] = useState<ComponentItem[]>(isDev ? sampleItems : []);
-  const [borrows, setBorrows] = useState<BorrowRecord[]>(isDev ? sampleBorrows : []);
-  const member = currentMember;
-  const pendingCount = borrows.filter(b => b.status === "pending").length;
-
-  const changeQuantity = (componentId: string, delta: number) =>
-    setItems(prev => prev.map(i => (i.id === componentId ? { ...i, quantity: i.quantity + delta } : i)));
-
-  function borrow(item: ComponentItem, req: BorrowRequest) {
-    const needsApproval = !!item.requiresApproval;
-    setBorrows(prev => [...prev, {
-      id: `b-${Date.now()}`,
-      componentId: req.componentId,
-      borrowerId: member.id,
-      quantity: req.quantity,
-      borrowedAt: new Date().toISOString(),
-      dueAt: new Date(`${req.dueDate}T17:00:00`).toISOString(),
-      status: needsApproval ? "pending" : "borrowed",
-    }]);
-    // Stock only goes down once the borrow is actually handed out.
-    if (!needsApproval) changeQuantity(req.componentId, -req.quantity);
-  }
-
-  function giveBack(req: ReturnRequest) {
-    const record = borrows.find(b => b.id === req.borrowId);
-    if (!record) throw new Error("This borrow wasn't found. Refresh and try again.");
-    const left = record.quantity - req.quantity;
-    setBorrows(prev => prev.map(b => b.id !== req.borrowId ? b
-      : left > 0 ? { ...b, quantity: left }                                  // partial return
-      : { ...b, status: "returned", returnedAt: new Date().toISOString() }));
-    // Damaged or incomplete items don't go back on the shelf until a manager checks them.
-    if (req.condition === "good") changeQuantity(record.componentId, req.quantity);
-  }
-
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppShell member={member} />}>
-          {/* Member 1 — find and borrow */}
-          <Route index element={<Home items={items} memberName={member.name.split(" ")[0]} />} />
-          <Route path="category/:name" element={<CategoryRoute items={items} />} />
-          <Route path="items/:id" element={
-            <ItemRoute items={items} borrows={borrows} memberId={member.id} onBorrow={borrow} onReturn={giveBack} />
-          } />
+      <AuthProvider>
+        <Routes>
+          {/* Sign in and account recovery */}
+          <Route path="sign-in" element={<RedirectIfSignedIn><SignIn /></RedirectIfSignedIn>} />
+          <Route path="sign-up" element={<RedirectIfSignedIn><SignUp /></RedirectIfSignedIn>} />
+          <Route path="forgot-password" element={<RedirectIfSignedIn><ForgotPassword /></RedirectIfSignedIn>} />
+          <Route path="check-email" element={<CheckEmail />} />
+          <Route path="reset-password" element={<ResetPassword />} />
 
-          {/* Member 2 — requests, reports, profile */}
-          <Route path="profile" element={<Placeholder title="My profile" description="Your borrowed items, due dates and return status." />} />
-          <Route path="orders" element={<Placeholder title="My orders" description="Parts you've requested and whether they were approved." />} />
-          <Route path="orders/new" element={<Placeholder title="New order" description="Request a part the club doesn't have yet." />} />
-          <Route path="report" element={<Placeholder title="Report damage or loss" description="Tell the committee what happened, with a photo." />} />
+          <Route element={<RequireAuth><SignedInShell /></RequireAuth>}>
+            {/* Member 1 — find and borrow */}
+            <Route index element={<HomeRoute />} />
+            <Route path="category/:name" element={<CategoryRoute />} />
+            <Route path="items/:id" element={<ItemRoute />} />
 
-          {/* Member 2 — admin (managers and admins only) */}
-          <Route path="admin" element={<RequireManager allowed={member.role !== "member"}><AdminLayout pendingCount={pendingCount} /></RequireManager>}>
-            <Route index element={<Placeholder bare title="Admin dashboard" description="Parts used, returns, and unaccounted items." />} />
-            <Route path="availability" element={<Availability items={items} />} />
-            <Route path="orders" element={<Placeholder bare title="Orders" description="Approve or reject borrow requests and part orders." />} />
+            {/* Member pages */}
+            <Route path="profile" element={<Profile />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="report" element={<ReportProblem />} />
+            <Route path="filament" element={<Filament />} />
+            <Route path="filament/:code" element={<SpoolDetail />} />
+
+            {/* Admin (managers and admins only) */}
+            <Route path="admin" element={<RequireRole min="manager"><AdminShell /></RequireRole>}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="loans" element={<AdminLoans />} />
+              <Route path="reports" element={<AdminReports />} />
+              <Route path="availability" element={<AvailabilityRoute />} />
+              <Route path="items" element={<AdminItems />} />
+              <Route path="items/new" element={<ItemEditor />} />
+              <Route path="items/:code" element={<ItemEditor />} />
+              <Route path="stock-count" element={<StockCount />} />
+              <Route path="filament" element={<AdminFilament />} />
+              <Route path="categories" element={<AdminCategories />} />
+              <Route path="users" element={<RequireRole min="admin"><AdminUsers /></RequireRole>} />
+              <Route path="audit" element={<RequireRole min="admin"><AuditLog /></RequireRole>} />
+            </Route>
+
+            {/* Old addresses from the first prototype */}
+            <Route path="orders" element={<Navigate to="/profile" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
-
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
 
-/* ---- Small route helpers: read the address, then hand the right data to the page ---- */
+/* ---- Small route helpers: read the address, load the data, hand it to the page ---- */
 
-function CategoryRoute({ items }: { items: ComponentItem[] }) {
+function SignedInShell() {
+  const { member } = useAuth();
+  // RequireAuth only renders this once the member is loaded
+  return member ? <AppShell member={member} /> : null;
+}
+
+function AdminShell() {
+  const { member } = useAuth();
+  const { data } = useDashboard(30);
+  return <AdminLayout pendingCount={data?.pendingCount ?? 0} openReportCount={data?.openReportCount ?? 0} isAdmin={isAdmin(member)} />;
+}
+
+function PageError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return <main className="page"><QueryError error={error} onRetry={onRetry} /></main>;
+}
+
+function HomeRoute() {
+  const { member } = useAuth();
+  const items = useItems();
+  const spools = useSpools();
+  if (items.error) return <PageError error={items.error} onRetry={() => void items.refetch()} />;
+  return <Home items={items.data ?? []} loading={items.isLoading} memberName={member?.name.split(" ")[0]}
+    spoolCount={spools.data?.filter(s => s.status !== "empty").length} />;
+}
+
+function CategoryRoute() {
   const { name = "" } = useParams();
-  return <Category category={name} items={items} />;
+  const items = useItems();
+  if (items.error) return <PageError error={items.error} onRetry={() => void items.refetch()} />;
+  return <Category category={name} items={items.data ?? []} loading={items.isLoading} />;
 }
 
-interface ItemRouteProps {
-  items: ComponentItem[];
-  borrows: BorrowRecord[];
-  memberId: string;
-  onBorrow: (item: ComponentItem, req: BorrowRequest) => void;
-  onReturn: (req: ReturnRequest) => void;
-}
+function ItemRoute() {
+  const { id = "" } = useParams();
+  const details = useItem(id);
+  const borrowIt = useAction((req: BorrowRequest) => borrow(details.data!.item, req));
+  const returnIt = useAction((req: ReturnRequest) => giveBack(req));
+  const cancelIt = useAction((borrowId: string) => cancelRequest(borrowId));
 
-function ItemRoute({ items, borrows, memberId, onBorrow, onReturn }: ItemRouteProps) {
-  const { id } = useParams();
-  const item = items.find(i => i.id === id);
-  if (!item) return <NotFound />;
-
-  const loans = borrows.filter(b => b.componentId === item.id && isActive(b));
-  const myRequest = borrows.find(b => b.componentId === item.id && b.borrowerId === memberId && b.status === "pending");
+  if (details.isLoading) return <ItemSkeleton />;
+  if (details.error) {
+    if (details.error instanceof AppError && details.error.code === "not_found") return <NotFound />;
+    return <PageError error={details.error} onRetry={() => void details.refetch()} />;
+  }
+  const { item, myLoan, myRequest, activeLoans } = details.data!;
   return (
     <ItemDetail
       item={item}
-      activeLoans={loans.map(b => ({ quantity: b.quantity, dueAt: b.dueAt }))}
-      myBorrow={loans.find(b => b.borrowerId === memberId)}
-      myRequest={myRequest}
-      onBorrow={req => onBorrow(item, req)}
-      onReturn={onReturn}
+      activeLoans={activeLoans}
+      myBorrow={myLoan ?? undefined}
+      myRequest={myRequest ?? undefined}
+      onBorrow={async req => { await borrowIt.mutateAsync(req); }}
+      onReturn={async req => { await returnIt.mutateAsync(req); }}
+      onCancelRequest={async id => { await cancelIt.mutateAsync(id); }}
     />
   );
 }
 
-/** Hides admin pages from regular members. This is only for the screen —
- *  real protection must come from Supabase row-level security (Backend). */
-function RequireManager({ allowed, children }: { allowed: boolean; children: ReactNode }) {
-  return allowed ? <>{children}</> : <Navigate to="/" replace />;
+function AvailabilityRoute() {
+  const items = useItems();
+  if (items.error) return <QueryError error={items.error} onRetry={() => void items.refetch()} />;
+  return <Availability items={items.data ?? []} loading={items.isLoading} />;
+}
+
+function ItemSkeleton(): ReactNode {
+  return (
+    <main className="page" aria-busy="true">
+      <div className="skeleton" style={{ height: 28, width: 120 }} />
+      <section className="detail">
+        <div className="skeleton" style={{ aspectRatio: "1", borderRadius: "var(--radius-lg)" }} />
+        <div className="stack">
+          <div className="skeleton" style={{ height: 24, width: 160 }} />
+          <div className="skeleton" style={{ height: 40, width: "70%" }} />
+          <div className="skeleton" style={{ height: 72 }} />
+          <div className="skeleton" style={{ height: 72 }} />
+        </div>
+      </section>
+    </main>
+  );
 }
