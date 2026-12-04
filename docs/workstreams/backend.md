@@ -1,5 +1,13 @@
 # Backend workstream
 
+## Status (Dec 2026)
+Built and tested: schema, RLS, every stock-changing operation as an atomic database function, auth with three roles, storage buckets, reminders, audit trail, and a typed service layer.
+
+- Run it locally: [LOCAL_SETUP.md](../LOCAL_SETUP.md)
+- Functions, inputs and errors: [backend/API.md](../backend/API.md)
+- Tables and relationships: [backend/DATA_MODEL.md](../backend/DATA_MODEL.md)
+- Turning on emails in a hosted project (Deployment): [backend/ENABLE_REMINDERS.md](../backend/ENABLE_REMINDERS.md)
+
 ## Mission
 Provide persistent, secure data storage and authenticated access using Supabase and PostgreSQL.
 

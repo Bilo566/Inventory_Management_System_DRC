@@ -5,3 +5,7 @@ dist
 .env.*.local
 *.tsbuildinfo
 .DS_Store
+# Supabase CLI working files
+supabase/.temp
+supabase/.branches
+supabase/functions/.env

@@ -2,7 +2,7 @@
 
 A web-based inventory organizer for the **Drones & Robotics Club (DRC)**. It is intended to track electronics components, borrowing and returns, and 3D-printer filament spools and usage.
 
-> **Status:** Early development scaffold. The dashboard currently uses sample data. Supabase persistence, authentication, and production security policies are not connected.
+> **Status:** The Supabase backend (database, sign-in, security rules, stock logic, reminders) is built and tested. The screens still use sample data until they're switched over to `src/services`.
 
 ## Project workstreams
 
@@ -28,28 +28,38 @@ Read [the workstream overview](docs/WORKSTREAMS.md) for shared agreements and gr
 ```
 src/                    React application
   types/                Shared TypeScript domain types
+  services/             Typed calls to the backend, one file per area
+  lib/supabase.ts       The Supabase client
+supabase/
+  migrations/           The database, applied in order
+  seed.sql              Local sample data and test accounts
+  tests/                Database tests (pgTAP)
+  functions/            Edge Function that sends reminder emails
 docs/
   WORKSTREAMS.md        Group responsibilities and coordination
   workstreams/          One brief per team group
-supabase/
-  schema.sql            Initial database schema draft
+  LOCAL_SETUP.md        Run everything on your computer
+  backend/              API reference, data model, email setup
 .env.example            Public frontend environment variable template
 ```
 
 ## Run locally
-Requirements: Node.js 20+, npm, and Git.
+Requirements: Node.js 20+, npm, Git, and Docker Desktop for the local database.
 
 ```bash
 npm install
+npx supabase start   # local database, sign-in, storage and email inbox
 npm run dev
 ```
 
-Useful checks: `npm run typecheck`, `npm run build`, and `npm run preview`.
+Full steps, test accounts and troubleshooting: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
+
+Useful checks: `npm run typecheck`, `npm run build`, `npm run db:test`.
 
 ## Important limitations
-- The dashboard uses illustrative sample data, not the club's actual stock.
-- Borrow/return and filament usage are not yet implemented as persistent workflows.
-- The Supabase schema is an initial draft. RLS, role policies, and atomic inventory operations must be designed, implemented, and tested before real use.
+- The seed is illustrative sample data, not the club's actual stock.
+- Categories, minimum stock levels and the low-filament line are placeholders until Inventory Logic confirms them.
+- Reminder emails need the hosted setup in [docs/backend/ENABLE_REMINDERS.md](docs/backend/ENABLE_REMINDERS.md). In-app notifications work without it.
 - Do not store real inventory or member data in this prototype.
 - Never commit secrets or put a Supabase service-role key in frontend code.
 
