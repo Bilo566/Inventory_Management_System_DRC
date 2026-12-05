@@ -1,27 +1,37 @@
 # Frontend workstream
 
 ## Mission
-Build the React + TypeScript application and connect it to backend services.
+Build and maintain the React + TypeScript application and its integration with the backend service layer.
 
-## Starter structure
-- `src/App.tsx`: current lightweight dashboard scaffold
-- `src/types/inventory.ts`: shared domain interfaces
-- `src/styles.css`: initial responsive styling
-- `src/main.tsx`: application entry point
+## Current implementation
+- `src/App.tsx`: route definitions and route-level data loading
+- `src/pages/`: member, authentication and admin screens
+- `src/components/`: reusable UI, forms and dialogs
+- `src/hooks/queries.ts`: TanStack Query hooks and cache invalidation
+- `src/services/`: typed Supabase Auth, RPC and Storage operations
+- `src/lib/supabase.ts`: browser Supabase client
+- `src/types/inventory.ts`: domain types
+- `src/types/database.ts`: generated database types
 
-## Deliverables
-- Build responsive dashboard, component catalog/search, component detail/edit forms, borrow/return flows, filament spool views, and usage form.
-- Create reusable form controls, tables, dialogs, loading states, and error states.
-- Keep domain types aligned with the backend schema.
-- Add client-side validation, but never rely on it as the only security control.
-- Replace sample data with Supabase service calls after backend contracts are agreed.
+Pages should use the hooks and service functions rather than query inventory tables directly. The browser calls Supabase RPC functions using the public publishable/anon key. PostgreSQL functions and RLS enforce permissions and inventory rules.
 
-## Acceptance checklist
-- TypeScript typecheck and production build pass.
+## Deliverables and acceptance
+- Responsive catalog, item details, borrow/return flows, filament views and manager/admin tools.
+- Reusable form controls, tables, dialogs, loading states and error states.
+- Domain types aligned with the database; regenerate database types after migrations.
+- Client-side validation for usability, with authoritative validation in PostgreSQL.
 - Search handles empty results and case-insensitive matching.
-- Forms show validation and service errors.
-- Loading, empty, success, and failure states are implemented.
-- No secrets or privileged service keys are bundled into the browser.
+- No privileged keys or secrets bundled into the browser.
+- `npm run typecheck` and `npm run build` pass.
+- Test sign-in, borrowing/returns, filament usage and role restrictions against a local Supabase stack.
 
 ## Local development
-Run `npm install`, then `npm run dev`. The current dashboard is sample-data-only.
+
+```bash
+npm ci
+npx supabase start
+```
+
+Copy `.env.example` to `.env.local`, populate `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the local CLI output, then run `npm run dev`.
+
+See [LOCAL_SETUP.md](../LOCAL_SETUP.md) and [DEPLOYMENT.md](../DEPLOYMENT.md).
