@@ -1,71 +1,77 @@
 # DRC Inventory Organizer
 
-A web-based inventory organizer for the **Drones & Robotics Club (DRC)**. It is intended to track electronics components, borrowing and returns, and 3D-printer filament spools and usage.
+A web-based inventory management application for the **Drones & Robotics Club (DRC)**. It manages electronics components, storage locations, quantities, borrowing and returns, 3D-printer filament spools, member accounts, reports and notifications.
 
-> **Status:** The Supabase backend (database, sign-in, security rules, stock logic, reminders) is built and tested. The screens still use sample data until they're switched over to `src/services`.
+## Current architecture
 
-## Project workstreams
+- **Frontend:** React 18, TypeScript, Vite, React Router and TanStack Query
+- **Backend:** Supabase Auth, PostgreSQL, Row Level Security, Storage and Edge Functions
+- **Data access:** typed functions in `src/services/`; screens use the service/query layer
+- **Hosting target:** Vercel for the Vite frontend and Supabase for the backend
 
-The project is organized into five team groups:
+The repository contains the frontend, typed Supabase service layer, database migrations, generated database types, seed data and pgTAP tests. A hosted deployment still needs a Supabase project, Vercel environment variables, Auth URL settings and database migrations applied.
 
-| Group | Responsibility | Brief |
-|---|---|---|
-| UI/UX | User research, workflows, wireframes, visual design, accessibility | [UI/UX](docs/workstreams/ui-ux.md) |
-| Frontend | React/TypeScript pages, components, forms, client-side integration | [Frontend](docs/workstreams/frontend.md) |
-| Backend | Supabase, PostgreSQL schema, authentication, RLS, secure operations | [Backend](docs/workstreams/backend.md) |
-| Deployment | GitHub collaboration, CI, Vercel, environments, releases | [Deployment](docs/workstreams/deployment.md) |
-| Inventory logic | Stock rules, borrowing/returns, spool balances, audit requirements | [Inventory logic](docs/workstreams/inventory-logic.md) |
+## Main features
 
-Read [the workstream overview](docs/WORKSTREAMS.md) for shared agreements and group deliverables.
-
-## Tech stack
-- React + TypeScript + Vite
-- Supabase / PostgreSQL (planned backend)
-- GitHub for collaboration
-- Vercel (planned hosting)
-
-## Repository layout
-```
-src/                    React application
-  types/                Shared TypeScript domain types
-  services/             Typed calls to the backend, one file per area
-  lib/supabase.ts       The Supabase client
-supabase/
-  migrations/           The database, applied in order
-  seed.sql              Local sample data and test accounts
-  tests/                Database tests (pgTAP)
-  functions/            Edge Function that sends reminder emails
-docs/
-  WORKSTREAMS.md        Group responsibilities and coordination
-  workstreams/          One brief per team group
-  LOCAL_SETUP.md        Run everything on your computer
-  backend/              API reference, data model, email setup
-.env.example            Public frontend environment variable template
-```
+- Browse components by category and storage location
+- View stock and device availability
+- Borrow/request, approve, return and report damaged or missing items
+- Track filament spools and log grams used
+- Manager tools for catalog, loans, stock counts, reports and categories
+- Admin tools for member roles, account activation and audit history
+- In-app notifications and optional reminder emails
 
 ## Run locally
-Requirements: Node.js 20+, npm, Git, and Docker Desktop for the local database.
+
+Requirements: Node.js 20+, npm, Git and Docker Desktop.
 
 ```bash
-npm install
-npx supabase start   # local database, sign-in, storage and email inbox
+npm ci
+npx supabase start
+```
+
+Copy `.env.example` to `.env.local`, then set the local API URL and publishable/anon key printed by the Supabase CLI:
+
+```env
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_ANON_KEY=<local-publishable-or-anon-key>
+```
+
+Start the app:
+
+```bash
 npm run dev
 ```
 
-Full steps, test accounts and troubleshooting: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
+Open http://localhost:5173. Local test accounts and troubleshooting are documented in [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
 
-Useful checks: `npm run typecheck`, `npm run build`, `npm run db:test`.
+## Checks
 
-## Important limitations
-- The seed is illustrative sample data, not the club's actual stock.
-- Categories, minimum stock levels and the low-filament line are placeholders until Inventory Logic confirms them.
-- Reminder emails need the hosted setup in [docs/backend/ENABLE_REMINDERS.md](docs/backend/ENABLE_REMINDERS.md). In-app notifications work without it.
-- Do not store real inventory or member data in this prototype.
-- Never commit secrets or put a Supabase service-role key in frontend code.
+```bash
+npm run typecheck
+npm run build
+npm run db:test
+```
+
+The database tests require the local Supabase stack. The GitHub Actions workflow checks the frontend typecheck and production build.
+
+## Deploy
+
+Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the complete Vercel + Supabase setup. The short version:
+
+1. Create a hosted Supabase project and apply migrations with the Supabase CLI.
+2. Import this GitHub repository into Vercel.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel.
+4. Configure Supabase Auth Site URL and redirect URLs for the deployed domain.
+5. Smoke-test sign-in, inventory reads, borrow/return and filament usage with test data.
+
+## Security
+
+- Only the Supabase publishable/anon key belongs in browser variables. Never put a service-role or secret key in a `VITE_*` variable.
+- PostgreSQL functions and RLS must enforce permissions and inventory rules; frontend route guards are not a security boundary.
+- Do not load `supabase/seed.sql` into production; it contains demo users and sample inventory.
+- Never commit `.env.local`, credentials or real member/inventory data.
 
 ## Team workflow
-1. Pick tasks from your workstream brief and create GitHub issues.
-2. Agree on data fields and business rules with the other groups before implementation.
-3. Work in feature branches and open pull requests.
-4. Run typecheck/build and test the changed workflow.
-5. Ask another teammate to review before merging.
+
+Use feature branches and pull requests. Wait for CI before merging. Database changes must be new timestamped migrations; do not edit migrations that have already been applied. Keep development/staging and production Supabase projects separate.
